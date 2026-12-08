@@ -1,0 +1,43 @@
+name: Build APK
+on: [workflow_dispatch]
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - run: |
+          espeak-ng -v ar -s 150 "مرحبا، هذه تجربة لتحويل الصوت باستخدام النموذج" -w in_raw.wav
+          ffmpeg -y -i in_raw.wav -ar 16000 -ac 1 input.wav
+      - run: pip install "pip<24.1" && pip install rvc-python && pip install onnx onnxruntime
+      - env: { TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1" }
+        run: python tools/make_sample.py input.wav sample.wav model/mi-test.pth 2>&1 | tee run.log
+      - env: { TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1" }
+        run: python tools/export_onnx.py 2>&1 | tee -a run.log
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          cd android && gradle assembleRelease --no-daemon --console=plain 2>&1 | tee -a ../run.log
+      - run: |
+          cp android/app/build/outputs/apk/release/app-release.apk RvcVoice.apk
+          ls -la RvcVoice.apk | tee -a run.log
+          ffmpeg -y -i sample_onnx.wav sample_onnx.mp3
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete app -y --cleanup-tag || true
+          gh release create app RvcVoice.apk sample.wav sample_onnx.wav sample_onnx.mp3 -t "RVC Voice APK" -n "Android app + samples"
+      - if: always()
+        run: |
+          mkdir -p /tmp/l && cp run.log /tmp/l/ 2>/dev/null || true
+          cd /tmp/l && git init -q -b logs && git add -A && git -c user.name=ci -c user.email=ci@x.io commit -qm log
+          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git logs
