@@ -1,0 +1,22 @@
+name: Voice sample
+on: [workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  sample:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - run: |
+          espeak-ng -v ar -s 150 "مرحبا، هذه تجربة لتحويل الصوت باستخدام النموذج" -w in_raw.wav
+          ffmpeg -y -i in_raw.wav -ar 16000 -ac 1 input.wav
+      - run: pip install "pip<24.1" && pip install rvc-python
+      - run: python tools/make_sample.py input.wav sample.wav model/mi-test.pth
+      - run: ffmpeg -y -i sample.wav sample.mp3
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete sample -y --cleanup-tag || true
+          gh release create sample sample.wav sample.mp3 input.wav -t "Voice sample" -n "Output of mi-test.pth"
