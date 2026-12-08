@@ -14,9 +14,15 @@ jobs:
           espeak-ng -v ar -s 150 "مرحبا، هذه تجربة لتحويل الصوت باستخدام النموذج" -w in_raw.wav
           ffmpeg -y -i in_raw.wav -ar 16000 -ac 1 input.wav
       - run: pip install "pip<24.1" && pip install rvc-python
-      - run: python tools/make_sample.py input.wav sample.wav model/mi-test.pth
+      - run: python tools/make_sample.py input.wav sample.wav model/mi-test.pth 2>&1 | tee run.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
       - run: ffmpeg -y -i sample.wav sample.mp3
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete sample -y --cleanup-tag || true
           gh release create sample sample.wav sample.mp3 input.wav -t "Voice sample" -n "Output of mi-test.pth"
+      - if: always()
+        run: |
+          mkdir /tmp/l && cp run.log /tmp/l/ 2>/dev/null || true
+          cd /tmp/l && git init -q -b logs && git add -A && git -c user.name=ci -c user.email=ci@x.io commit -qm log
+          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git logs
