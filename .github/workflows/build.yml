@@ -16,7 +16,7 @@ jobs:
       - run: |
           espeak-ng -v ar -s 150 "مرحبا، هذه تجربة لتحويل الصوت باستخدام النموذج" -w in_raw.wav
           ffmpeg -y -i in_raw.wav -ar 16000 -ac 1 input.wav
-      - run: pip install "pip<24.1" && pip install rvc-python && pip install onnx onnxruntime
+      - run: pip install "pip<24.1" && pip install rvc-python && pip install "numpy<2" "onnx==1.16.2" "onnxruntime==1.18.1"
       - env: { TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1" }
         run: python tools/make_sample.py input.wav sample.wav model/mi-test.pth 2>&1 | tee run.log
       - env: { TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1" }
