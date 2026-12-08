@@ -21,6 +21,9 @@ print("synth exported", os.path.getsize(f"{OUT}/synth.onnx") / 1e6, "MB")
 
 # ---- 2) HuBERT (content encoder, layer 12) -> ONNX
 from fairseq import checkpoint_utils
+import fairseq.models.wav2vec.wav2vec2 as _w2v, fairseq.models.wav2vec.utils as _w2u
+_noop = lambda x, multiple, dim=-1, value=0: (x, 0)  # tracing-safe (padding only affects odd lengths)
+_w2v.pad_to_multiple = _noop; _w2u.pad_to_multiple = _noop
 sp = sysconfig.get_paths()["purelib"]
 cands = glob.glob("**/hubert_base.pt", recursive=True) + glob.glob(sp + "/**/hubert_base.pt", recursive=True)
 print("hubert at", cands); hp = cands[0]
